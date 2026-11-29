@@ -19,19 +19,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Activity, by-year and language cards (light + dark)
+      - name: Contribution calendar, wave card and repo cards (light + dark)
         run: python scripts/profile_assets.py "${{ github.repository_owner }}" dist
         env:
-          # Optional: add a PROFILE_TOKEN secret (classic PAT, scope repo) so the language card
-          # counts private repositories too. Without it only public repositories are counted.
+          # The calendar already includes private contribution counts because the profile
+          # setting "Include private contributions" is on; no extra token is needed for it.
           GITHUB_TOKEN: ${{ secrets.PROFILE_TOKEN || secrets.GITHUB_TOKEN }}
-      - name: Contribution snake
-        uses: Platane/snk@v3
-        with:
-          github_user_name: ${{ github.repository_owner }}
-          outputs: |
-            dist/github-snake.svg
-            dist/github-snake-dark.svg?palette=github-dark
       - uses: crazy-max/ghaction-github-pages@v4
         with:
           target_branch: output

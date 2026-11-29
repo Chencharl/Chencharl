@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate profile assets from GitHub's own data: contribution heatmap and a by-year stats card (light + dark)."""
+"""Generate profile assets from GitHub's own data: contribution calendar (public and private), wave card, repo cards (light + dark)."""
 import json, os, sys, urllib.request, urllib.parse, datetime as dt
 
 LOGIN = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("GITHUB_REPOSITORY_OWNER", "")
@@ -22,40 +22,88 @@ THEMES = {
     "dark":  dict(bg="#0d1117", fg="#e6edf3", muted="#8b949e", cells=["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"]),
 }
 
-def render(cal, theme):
+PUBLIC_QUERY = """query($login:String!){ user(login:$login){ contributionsCollection{
+  commitContributionsByRepository(maxRepositories:100){ repository{ isPrivate } contributions(first:100){ nodes{ occurredAt commitCount } } }
+  issueContributions(first:100){ nodes{ occurredAt issue{ repository{ isPrivate } } } }
+  pullRequestContributions(first:100){ nodes{ occurredAt pullRequest{ repository{ isPrivate } } } }
+  pullRequestReviewContributions(first:100){ nodes{ occurredAt pullRequest{ repository{ isPrivate } } } }
+  repositoryContributions(first:100){ nodes{ occurredAt repository{ isPrivate } } }
+} } }"""
+
+def fetch_public_days():
+    """Public contributions per day. Whatever the calendar counts beyond this is private work."""
+    c = gql(PUBLIC_QUERY, {"login": LOGIN})["user"]["contributionsCollection"]
+    days = {}
+    def bump(stamp, amount=1):
+        day = stamp[:10]; days[day] = days.get(day, 0) + amount
+    for repo in c["commitContributionsByRepository"]:
+        if repo["repository"]["isPrivate"]: continue
+        for node in repo["contributions"]["nodes"]: bump(node["occurredAt"], node["commitCount"])
+    for node in c["issueContributions"]["nodes"]:
+        if node and not node["issue"]["repository"]["isPrivate"]: bump(node["occurredAt"])
+    for key in ("pullRequestContributions", "pullRequestReviewContributions"):
+        for node in c[key]["nodes"]:
+            if node and not node["pullRequest"]["repository"]["isPrivate"]: bump(node["occurredAt"])
+    for node in c["repositoryContributions"]["nodes"]:
+        if node and not node["repository"]["isPrivate"]: bump(node["occurredAt"])
+    return days
+
+# Private work is drawn as a grey "shadow" of the green public scale.
+SHADOW = {
+    "light": ["#ebedf0", "#d0d7de", "#afb8c1", "#8c959f", "#6e7781"],
+    "dark":  ["#161b22", "#2d333b", "#444c56", "#636e7b", "#909dab"],
+}
+
+def render(cal, theme, public_days=None):
+    """Contribution calendar: green where the day includes public work, grey shadow where it is private only."""
+    public_days = public_days or {}
     t = THEMES[theme]; weeks = cal["weeks"]
-    cell, gap, left, top = 11, 3, 34, 30
+    border = "#d0d7de" if theme == "light" else "#30363d"
+    cell, gap, left, top = 13, 3, 44, 58
     pitch = cell + gap
-    w = left + len(weeks) * pitch + 10
-    h = top + 7 * pitch + 36
-    o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="10">',
-         f'<rect width="{w}" height="{h}" rx="6" fill="{t["bg"]}"/>',
-         f'<text x="{left}" y="16" font-size="12" font-weight="600" fill="{t["fg"]}">{cal["totalContributions"]} contributions in the last year</text>']
+    w = left + len(weeks) * pitch + 22
+    h = top + 7 * pitch + 44
+    total = cal["totalContributions"]
+    public_total = private_total = 0
+    cells = []
     last_month = None
     for wi, wk in enumerate(weeks):
         x = left + wi * pitch
         for d in wk["contributionDays"]:
-            date = dt.date.fromisoformat(d["date"]); y = top + date.weekday_sun() if False else None
-            dow = (date.weekday() + 1) % 7  # Sunday=0
-            y = top + dow * pitch
+            count = d["contributionCount"]
+            public = min(count, public_days.get(d["date"], 0))
+            private = count - public
+            public_total += public; private_total += private
+            date = dt.date.fromisoformat(d["date"])
+            y = top + ((date.weekday() + 1) % 7) * pitch
             lvl = LEVELS.index(d["contributionLevel"])
-            o.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="2" fill="{t["cells"][lvl]}"><title>{d["contributionCount"]} on {d["date"]}</title></rect>')
+            fill = t["cells"][lvl] if (public > 0 or count == 0) else SHADOW[theme][lvl]
+            tip = f'{count} on {d["date"]}' + (f' ({public} public, {private} private)' if count else '')
+            cells.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="3" fill="{fill}"><title>{tip}</title></rect>')
         first = dt.date.fromisoformat(wk["contributionDays"][0]["date"])
-        if first.month != last_month and (wi == 0 or first.day <= 7):
-            if wi > 0 or first.day <= 7:
-                o.append(f'<text x="{x}" y="{top-6}" fill="{t["muted"]}">{first.strftime("%b")}</text>')
+        if first.month != last_month and first.day <= 7:
+            cells.append(f'<text x="{x}" y="{top-8}" font-size="10" fill="{t["muted"]}">{first.strftime("%b")}</text>')
+        if first.day <= 7 or wi == 0:
             last_month = first.month
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">',
+         f'<rect x="0.5" y="0.5" width="{w-1}" height="{h-1}" rx="10" fill="{t["bg"]}" stroke="{border}"/>',
+         f'<text x="{left-22}" y="28" font-size="15" font-weight="600" fill="{t["fg"]}">{public_total + private_total} contributions in the last year</text>',
+         f'<text x="{w-22}" y="28" font-size="12" text-anchor="end" fill="{t["muted"]}">{public_total} public · {private_total} private</text>']
+    o += cells
     for lbl, dow in (("Mon", 1), ("Wed", 3), ("Fri", 5)):
-        o.append(f'<text x="0" y="{top + dow*pitch + 9}" fill="{t["muted"]}">{lbl}</text>')
-    lx = w - 10 - 5 * pitch - 60
-    ly = h - 12
-    o.append(f'<text x="{lx-30}" y="{ly}" fill="{t["muted"]}">Less</text>')
-    for i, c in enumerate(t["cells"]):
-        o.append(f'<rect x="{lx + i*pitch}" y="{ly-9}" width="{cell}" height="{cell}" rx="2" fill="{c}"/>')
-    o.append(f'<text x="{lx + 5*pitch + 2}" y="{ly}" fill="{t["muted"]}">More</text>')
+        o.append(f'<text x="{left-28}" y="{top + dow*pitch + 10}" font-size="10" fill="{t["muted"]}">{lbl}</text>')
+    ly = h - 16
+    lx = left
+    o.append(f'<text x="{lx}" y="{ly}" font-size="10" fill="{t["muted"]}">Public</text>')
+    for i, c in enumerate(t["cells"][1:]):
+        o.append(f'<rect x="{lx + 40 + i*pitch}" y="{ly-10}" width="{cell}" height="{cell}" rx="3" fill="{c}"/>')
+    px = lx + 40 + 4 * pitch + 24
+    o.append(f'<text x="{px}" y="{ly}" font-size="10" fill="{t["muted"]}">Private</text>')
+    for i, c in enumerate(SHADOW[theme][1:]):
+        o.append(f'<rect x="{px + 44 + i*pitch}" y="{ly-10}" width="{cell}" height="{cell}" rx="3" fill="{c}"/>')
+    o.append(f'<text x="{w-22}" y="{ly}" font-size="10" text-anchor="end" fill="{t["muted"]}">Stronger color = more that day</text>')
     o.append("</svg>")
-    return "\n".join(o)
-
+    return "\n".join(o), public_total, private_total
 
 YEAR_QUERY = """query($login:String!,$from:DateTime!,$to:DateTime!){ user(login:$login){
   contributionsCollection(from:$from,to:$to){ contributionCalendar{ totalContributions }
@@ -275,10 +323,12 @@ FEATURED = [
 
 if __name__ == "__main__":
     cal = fetch()
+    public_days = fetch_public_days()
     os.makedirs(OUT, exist_ok=True)
     for theme in THEMES:
-        with open(os.path.join(OUT, f"heatmap-{theme}.svg"), "w") as f:
-            f.write(render(cal, theme))
+        svg, public_total, private_total = render(cal, theme, public_days)
+        with open(os.path.join(OUT, f"contributions-{theme}.svg"), "w") as f:
+            f.write(svg)
     for theme in THEMES:
         with open(os.path.join(OUT, f"activity-{theme}.svg"), "w") as f:
             f.write(render_activity(cal, theme))
@@ -298,4 +348,5 @@ if __name__ == "__main__":
     for theme in THEMES:
         with open(os.path.join(OUT, f"stats-{theme}.svg"), "w") as f:
             f.write(render_stats(years, cal["totalContributions"], merged, theme))
+    print("contributions:", public_total, "public +", private_total, "private")
     print("heatmap:", cal["totalContributions"], "contributions,", len(cal["weeks"]), "weeks; years:", years, "merged public:", merged)

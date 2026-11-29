@@ -93,6 +93,6 @@
 <p align="center"><b>Stack</b> &nbsp; Python · R · TypeScript · SQL · PyTorch · scikit-learn · pandas · tidyverse · pytest · GitHub Actions · React · LaTeX</p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Chencharl/Chencharl/output/github-snake-dark.svg" />
-  <img src="https://raw.githubusercontent.com/Chencharl/Chencharl/output/github-snake.svg" alt="Contribution snake" width="100%" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Chencharl/Chencharl/output/contributions-dark.svg" />
+  <img src="https://raw.githubusercontent.com/Chencharl/Chencharl/output/contributions-light.svg" alt="Contributions in the last year, public in green and private in grey" width="100%" />
 </picture>
