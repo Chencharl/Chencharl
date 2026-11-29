@@ -5,7 +5,7 @@ import json, os, sys, urllib.request, urllib.parse, datetime as dt
 LOGIN = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("GITHUB_REPOSITORY_OWNER", "")
 OUT = sys.argv[2] if len(sys.argv) > 2 else "dist"
 TOKEN = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-QUERY = """query($login:String!){ user(login:$login){ contributionsCollection{ contributionCalendar{
+QUERY = """query($login:String!){ user(login:$login){ contributionsCollection{ restrictedContributionsCount contributionCalendar{
   totalContributions weeks{ contributionDays{ date contributionCount contributionLevel } } } } } }"""
 
 def fetch():
@@ -14,7 +14,13 @@ def fetch():
         headers={"Authorization": f"bearer {TOKEN}", "Content-Type": "application/json",
                  "User-Agent": "profile-heatmap"})
     with urllib.request.urlopen(req) as r:
-        return json.load(r)["data"]["user"]["contributionsCollection"]["contributionCalendar"]
+        collection = json.load(r)["data"]["user"]["contributionsCollection"]
+    calendar = collection["contributionCalendar"]
+    # For any viewer but the account owner the calendar holds public work only and
+    # private work arrives as one number with no dates. The owner's own token sees
+    # private work per day and this number is then zero.
+    calendar["restricted"] = collection.get("restrictedContributionsCount") or 0
+    return calendar
 
 LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
 THEMES = {
@@ -85,6 +91,8 @@ def render(cal, theme, public_days=None):
             cells.append(f'<text x="{x}" y="{top-8}" font-size="10" fill="{t["muted"]}">{first.strftime("%b")}</text>')
         if first.day <= 7 or wi == 0:
             last_month = first.month
+    undated_private = cal.get("restricted", 0)
+    private_total += undated_private
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">',
          f'<rect x="0.5" y="0.5" width="{w-1}" height="{h-1}" rx="10" fill="{t["bg"]}" stroke="{border}"/>',
          f'<text x="{left-22}" y="28" font-size="15" font-weight="600" fill="{t["fg"]}">{public_total + private_total} contributions in the last year</text>',
@@ -101,7 +109,8 @@ def render(cal, theme, public_days=None):
     o.append(f'<text x="{px}" y="{ly}" font-size="10" fill="{t["muted"]}">Private</text>')
     for i, c in enumerate(SHADOW[theme][1:]):
         o.append(f'<rect x="{px + 44 + i*pitch}" y="{ly-10}" width="{cell}" height="{cell}" rx="3" fill="{c}"/>')
-    o.append(f'<text x="{w-22}" y="{ly}" font-size="10" text-anchor="end" fill="{t["muted"]}">Stronger color = more that day</text>')
+    note = f"{undated_private} private contributions counted, not placed on days" if undated_private else "Stronger color = more that day"
+    o.append(f'<text x="{w-22}" y="{ly}" font-size="10" text-anchor="end" fill="{t["muted"]}">{note}</text>')
     o.append("</svg>")
     return "\n".join(o), public_total, private_total
 
