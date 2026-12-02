@@ -41,7 +41,7 @@
 
 <table width="100%" cellspacing="0" cellpadding="8" border="0">
 <tr>
-<td width="58%" valign="top">
+<td width="72%" valign="top">
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Chencharl/Chencharl/main/assets/trna-phe-bubble-dark.svg" />
@@ -49,7 +49,7 @@
 </picture>
 
 </td>
-<td width="42%" valign="top">
+<td width="28%" valign="top">
 
 **What it does.** Lays out cytosolic tRNA sequences as cloverleaf figures. The secondary structure for each gene is taken from its GtRNAdb (tRNAscan-SE) result; the tool draws that structure and does not predict one.
 
