@@ -37,15 +37,20 @@
 </tr>
 </table>
 
-### RNA Layout Tool · cloverleaf figures for cytosolic tRNAs
+### RNA Layout Tool · structure figures for tRNA and snRNA
 
 <table width="100%" cellspacing="0" cellpadding="8" border="0">
 <tr>
 <td colspan="2">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Chencharl/Chencharl/main/assets/trna-phe-bubble-dark.svg" />
-  <img src="https://raw.githubusercontent.com/Chencharl/Chencharl/main/assets/trna-phe-bubble-light.svg" alt="Cloverleaf of yeast tRNA-Phe with 14 modified positions, one bubble per base" width="100%" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Chencharl/Chencharl/main/assets/trna-human-phe-bubble-dark.svg" />
+  <img src="https://raw.githubusercontent.com/Chencharl/Chencharl/main/assets/trna-human-phe-bubble-light.svg" alt="Cloverleaf of human tRNA-Phe, 76 nt, with 17 modified positions, one bubble per base" width="100%" />
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Chencharl/Chencharl/main/assets/snrna-u6-bubble-dark.svg" />
+  <img src="https://raw.githubusercontent.com/Chencharl/Chencharl/main/assets/snrna-u6-bubble-light.svg" alt="Human U6 snRNA, 106 nt, on its published secondary-structure diagram, shown in two rows" width="100%" />
 </picture>
 
 </td>
@@ -53,14 +58,14 @@
 <tr>
 <td width="50%" valign="top">
 
-**What it does.** Lays out cytosolic tRNA sequences as cloverleaf figures. The secondary structure for each gene is taken from its GtRNAdb (tRNAscan-SE) result; the tool draws that structure and does not predict one.
+**What it does.** Lays out cytosolic tRNA sequences as cloverleaf figures. The secondary structure for each gene is taken from its GtRNAdb (tRNAscan-SE) result; the tool draws that structure and does not predict one. snRNAs (U1, U2, U4, U5, U6) and the U8 snoRNA are drawn on their published RNAcentral diagrams.
 
 </td>
 <td width="50%" valign="top">
 
 **Output.** Editable SVG, PNG, and figure JSON, with modified positions marked on the figure.
 
-<sub>Figure: yeast tRNA-Phe, a public reference sequence, drawn one bubble per base.</sub>
+<sub>Figures: human tRNA-Phe (76 nt; GtRNAdb gene, modified positions as listed in MODOMICS) and human U6 snRNA (RNAcentral diagram, shown in two rows). Public reference data, drawn one bubble per base.</sub>
 
 [Try it live](https://rna-layout-tool.vercel.app/) · [Repository](https://github.com/Chencharl/rna-layout-tool)
 
