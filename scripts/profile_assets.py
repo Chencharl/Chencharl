@@ -277,7 +277,7 @@ def render_wave(cal, theme, name="Chen Yang", role="Biostatistician · Applied M
     return "\n".join(o)
 
 REPO_QUERY = """query($owner:String!,$name:String!){ repository(owner:$owner,name:$name){
-  name description url homepageUrl pushedAt primaryLanguage{ name color } licenseInfo{ spdxId }
+  visibility name description url homepageUrl pushedAt primaryLanguage{ name color } licenseInfo{ spdxId }
   languages(first:3, orderBy:{field:SIZE, direction:DESC}){ edges{ node{ name color } } } } }"""
 
 def _wrap(text, width):
@@ -321,12 +321,14 @@ def render_repo_card(repo, theme, tags=()):
     o.append("</svg>")
     return "\n".join(o)
 
+def is_public_card(repo):
+    return bool(repo) and repo.get("visibility") == "PUBLIC"
+
 FEATURED = [
     ("replicateshift", ("Deep Sets", "Conformal")),
     ("rna-layout-tool", ("SVG", "Live demo")),
     ("Trade_bo", ("React", "Live demo")),
     ("Research_hunter", ("Semantic Scholar",)),
-    ("psychic-rotary-phone", ("R", "Causal mediation")),
     ("cautious-octo-eureka", ("PyTorch", "Adversarial")),
 ]
 
@@ -344,7 +346,9 @@ if __name__ == "__main__":
         with open(os.path.join(OUT, f"wave-{theme}.svg"), "w") as f:
             f.write(render_wave(cal, theme))
     for rname, tags in FEATURED:
-        repo = gql(REPO_QUERY, {"owner": LOGIN, "name": rname})["repository"]
+        repo = (gql(REPO_QUERY, {"owner": LOGIN, "name": rname}) or {}).get("repository")
+        if not is_public_card(repo):
+            continue
         for theme in THEMES:
             with open(os.path.join(OUT, f"repo-{rname}-{theme}.svg"), "w") as f:
                 f.write(render_repo_card(repo, theme, tags))
